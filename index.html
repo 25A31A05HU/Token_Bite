@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TokenBite — Pragati Canteen Pre-Booking</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-badge">TB</div>
+      <div>
+        <h1>TokenBite</h1>
+        <p class="subtitle">Pragati Canteen · Pre-book by bell</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="clock-pill" id="clockDisplay">IST --:--</div>
+      <div class="view-switch">
+        <button id="btnStudentView" class="tab-btn active">Student</button>
+        <button id="btnKitchenView" class="tab-btn">Kitchen 🔒</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="demo-bar">
+    <span class="demo-label">Expo Demo Controls:</span>
+    <select id="demoClockSelect" aria-label="Demo Clock Switcher">
+      <option value="real" selected>Real IST Clock (Live)</option>
+      <option value="07:45">Demo: 7:45 AM (Tiffin + Lunch Open)</option>
+      <option value="08:35">Demo: 8:35 AM (Tiffin Closed, Lunch Open)</option>
+      <option value="10:05">Demo: 10:05 AM (Morning Closed)</option>
+      <option value="14:45">Demo: 2:45 PM (Snacks Live)</option>
+    </select>
+    <label class="toggle-chip">
+      <input type="checkbox" id="toggleHighTiffin" />
+      <span>Simulate 48/50 Tiffin</span>
+    </label>
+  </section>
+
+  <main id="studentView" class="container">
+    <div class="session-tabs" id="sessionTabs">
+      <button class="session-btn active" data-session="tiffin">Tiffin (7:00–8:30 AM)</button>
+      <button class="session-btn" data-session="lunch">Lunch (7:00–10:00 AM)</button>
+      <button class="session-btn" data-session="snacks">Snacks (2:30–4:00 PM)</button>
+      <button class="session-btn" data-session="express">All-Time Express</button>
+    </div>
+
+    <div class="status-banner" id="sessionBanner"></div>
+
+    <div class="filter-row" id="lunchControls" style="display: none;">
+      <div class="wave-selector">
+        <button class="wave-btn active" data-wave="W1">Wave 1 · 2nd–4th Yr (12:30–1:00)</button>
+        <button class="wave-btn" data-wave="W2">Wave 2 · 1st Yr (1:00–1:30)</button>
+      </div>
+      <label class="toggle-chip">
+        <input type="checkbox" id="vegOnlyToggle" />
+        <span>Veg Only</span>
+      </label>
+    </div>
+
+    <div class="menu-grid" id="menuGrid"></div>
+
+    <div class="cart-bar" id="cartBar" style="display: none;">
+      <div>
+        <strong id="cartCount">0 items</strong> · <span id="cartTotal">₹0</span>
+      </div>
+      <button id="btnOpenCheckout" class="primary-btn">Proceed to Details →</button>
+    </div>
+  </main>
+
+  <main id="kitchenView" class="container" style="display: none;">
+    <div id="pinGate" class="card pin-card">
+      <h2>Shopkeeper Access</h2>
+      <p>Enter the 4-digit staff PIN to manage stock, walk-ins, and token pickups.</p>
+      <input type="password" id="pinInput" maxlength="4" inputmode="numeric" placeholder="••••" />
+      <p id="pinError" class="error-text"></p>
+      <div class="btn-row">
+        <button id="btnUnlockKitchen" class="primary-btn">Unlock Kitchen</button>
+      </div>
+      <small class="muted">Demo PIN: 4826</small>
+    </div>
+
+    <div id="kitchenDashboard" style="display: none;">
+      <div class="kitchen-header">
+        <div>
+          <h2>Kitchen & Counter Console</h2>
+          <p class="muted" id="kitchenDateLabel">Today's Orders</p>
+        </div>
+        <div class="kitchen-actions">
+          <label class="toggle-chip">
+            <input type="checkbox" id="offlineModeToggle" />
+            <span>Offline Mode</span>
+          </label>
+          <button id="btnResetDemo" class="danger-btn">Reset Demo Day</button>
+          <button id="btnLockKitchen" class="secondary-btn">Lock</button>
+        </div>
+      </div>
+
+      <div class="stats-row" id="kitchenStats"></div>
+
+      <div class="kitchen-grid">
+        <section class="card">
+          <h3>Active Token Queue</h3>
+          <p class="muted">Public counter slip shows Name + last 4 digits only.</p>
+          <div id="ordersList" class="orders-list"></div>
+        </section>
+
+        <section class="card">
+          <h3>Stock Caps, Walk-In (+1) & Availability</h3>
+          <div id="stockControlList" class="stock-list"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="checkoutModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Student Details</h3>
+        <button class="close-btn" id="btnCloseCheckout">×</button>
+      </div>
+
+      <div id="stepDetails">
+        <form id="bookingForm">
+          <label>Full Name
+            <input type="text" id="custName" required placeholder="e.g., Kiran" />
+          </label>
+          <label>Phone Number
+            <input type="tel" id="custPhone" required pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number" />
+          </label>
+          <div id="formSummaryPreview" class="mini-summary"></div>
+          <button type="submit" class="primary-btn full-width">Review Pre-Payment Summary →</button>
+        </form>
+      </div>
+
+      <div id="stepSummary" style="display: none;">
+        <div class="summary-box" id="prePaySummary"></div>
+        <button id="btnAddChocoRoll" class="addon-btn">+ Add Choco Roll (₹5)</button>
+        <p class="policy-warning">⚠️ Orders are final — <strong>no cancellations or refunds</strong> after payment.</p>
+        <div class="btn-row">
+          <button id="btnBackToDetails" class="secondary-btn">Edit Order</button>
+          <button id="btnProceedToUpi" class="primary-btn">Confirm & Pay via UPI</button>
+        </div>
+      </div>
+
+<div id="stepUpi" style="display: none;">
+  <div class="upi-box" style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+    <p class="muted">Scan UPI QR</p>
+
+    <div class="fake-qr">
+      <img
+        id="qrcodeImg"
+        src="http://localhost:5000/assets/qrcode.jpg"
+        alt="Demo UPI QR Code"
+        width="148"
+        height="148"
+      />
+    </div>
+
+    <h2 id="upiAmountText" style="margin: 4px 0;">₹0</h2>
+
+    <p class="small-note">
+      Pragati Canteen · UPI ID: 7671923078-j4c9-2@ybl
+    </p>
+  </div>
+
+  <div class="btn-row">
+    <button type="button" id="btnSimFail" class="secondary-btn">
+      Cancel / Fail
+    </button>
+
+    <button type="button" id="btnSimSuccess" class="primary-btn">
+      Simulate UPI Paid ✓
+    </button>
+  </div>
+</div>
+
+      <div id="stepSuccess" style="display: none;">
+        <div class="token-receipt" id="tokenReceipt"></div>
+        <button id="btnDoneOrder" class="primary-btn full-width">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
