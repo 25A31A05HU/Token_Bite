@@ -1,129 +1,141 @@
-# 🍔 TokenBite – Pragati Canteen Pre-Booking System
+# 🍽️ TokenBite — Pragati Canteen Pre-Booking System
 
-**TokenBite** is a web-based canteen pre-booking system designed for Pragati Engineering College. It allows students to browse available food items, add products to their cart, review orders, and generate a token through a demo checkout process.
-
-The project aims to make the canteen ordering process more organised and convenient for both students and kitchen staff.
+A smart web-based canteen pre-booking application developed for Pragati Engineering College. TokenBite helps students browse menus, pre-book food, and receive unique order tokens while giving administrators control over orders, stock, and booking availability.
 
 ## ✨ Features
 
-### 👨‍🎓 Student Section
-- Browse available food items and prices.
-- Add items to the cart and manage quantities.
-- View order summary and total amount.
-- Enter customer details before checkout.
-- View a demo UPI QR code and payment amount.
-- Generate an order token after demo checkout.
-- View the order receipt.
+### 👨‍🎓 Student Portal
+- 🔐 Student registration and login.
+- 🍛 Order Tiffin, Lunch, Snacks, and Express menus.
+- 💰 View item prices and remaining stock.
+- ➕ Select quantities (maximum 5 per item).
+- 🥗 Veg-only menu filtering.
+- 🕒 Select lunch booking waves.
+- 🛒 Review orders before checkout.
+- 🎟️ Receive unique order tokens.
 
-### 👨‍🍳 Kitchen Section
-- Access a separate kitchen dashboard.
-- View generated student order tokens.
-- Monitor incoming orders.
-- Synchronise order information with the backend.
+### 👨‍🍳 Kitchen & Admin Dashboard
+- 🔑 Secure administrator authentication.
+- 📋 View active token queue.
+- 📊 Monitor orders, collections, and demo revenue.
+- 📦 Manage item stock and availability.
+- ⏸️ Pause or resume menu items.
+- ➕ Record walk-in orders.
+- 🔌 Offline Mode control.
+- 🎪 Expo Demo Mode control.
+- 🔄 Reset demo day.
 
-### ⚙️ Additional Functionality
-- Backend API integration.
-- Menu and stock validation.
-- Order quantity validation.
-- Session and ordering-wave management.
-- Demo checkout flow.
-- Basic error handling and duplicate checkout prevention.
+### 🎪 Special Booking Modes
 
-## 🛠️ Technologies Used
+- **Normal Mode:** Follows configured IST booking hours.
+- **Expo Demo Mode:** Allows Tiffin, Lunch, and Snacks bookings outside normal hours for demonstrations.
+- **Offline Mode:** Blocks non-Express bookings, even when Expo Mode is enabled.
+- **Express Mode:** Remains available throughout the day.
+
+Expo Mode is administrator-controlled and resets to OFF when a new daily state is created.
+
+## 🛠️ Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| HTML5 | Page structure |
-| CSS3 | Styling and layout |
+| HTML5 | Structure |
+| CSS3 | Styling |
 | JavaScript | Frontend functionality |
 | Node.js | Backend runtime |
 | Express.js | Backend API |
-| REST API | Frontend-backend communication |
+| PostgreSQL | Database |
+| Neon | Hosted PostgreSQL |
+| bcryptjs | Password hashing |
+| Git & GitHub | Version control |
+| Render | Deployment |
 
 ## 📁 Project Structure
 
 ```text
-TokenBite/
-│
-├── assets/
+Pragbite/
 │
 ├── backend/
 │   ├── server.js
 │   ├── package.json
-│   └── package-lock.json
+│   └── data/
 │
 ├── frontend/
 │   ├── index.html
 │   ├── style.css
-│   └── app.js
+│   ├── app.js
+│   └── assets/
 │
 ├── .gitignore
-└── README.md
 ```
 
-## 🚀 Getting Started
+## 🚀 Run Locally
 
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
 git clone YOUR_GITHUB_REPOSITORY_URL
+cd Pragbite
 ```
 
-### 2. Navigate to the Project
-
-```bash
-cd TokenBite
-```
-
-### 3. Install Backend Dependencies
+### 2. Install dependencies
 
 ```bash
 cd backend
 npm install
 ```
 
-### 4. Start the Backend Server
+### 3. Configure environment variables
+
+Create a `.env` file inside the backend folder.
+
+### 4. Start the application
 
 ```bash
-node server.js
+npm start
 ```
 
-The backend server runs on:
+Open in your browser:
 
 ```text
 http://localhost:5000
 ```
 
-### 5. Open the Application
+## 🗄️ Database
 
-Open the frontend using the configured local development server or the backend-served frontend URL.
+Neon PostgreSQL is used for authentication and session management.
 
-For example:
+- `users` — Stores user information and roles.
+- `user_sessions` — Manages authenticated sessions.
 
-```text
-http://localhost:5000
-```
+Daily order and stock state are currently maintained in `backend/data/state.json`.
+
+⚠️ **Deployment note:** Render's default filesystem is temporary. Persistent storage or a PostgreSQL migration is needed to protect order and stock data across restarts and deployments.
+
+## ☁️ Deployment
+
+TokenBite can be deployed using Render.
+
+1. Push the project to GitHub.
+2. Connect the repository to Render.
+3. Configure the backend service.
+4. Add environment variables in Render.
+5. Deploy the latest commit.
+6. Test student login, admin login, and booking functionality.
 
 ## 💳 Payment Information
 
-TokenBite currently uses a **demo UPI checkout flow**.
+The current checkout uses a simulated UPI payment flow for demonstration. It does not verify or collect real UPI payments.
 
-The QR code and payment confirmation button are for demonstration purposes. The application simulates successful checkout and generates an order token.
+## 🔮 Future Improvements
 
-**Real UPI payment verification is not implemented.**
+- Move order and stock data to PostgreSQL.
+- Integrate a verified payment gateway.
+- Add persistent order history.
+- Improve analytics and reporting.
+- Enhance deployment reliability.
 
-## 🎯 Project Objective
+## 👨‍💻 Project
 
-The main objective of TokenBite is to demonstrate how a digital pre-booking system can simplify canteen ordering, organise student orders, and help kitchen staff manage incoming orders.
+**TokenBite — Pragati Canteen Pre-Booking System**
 
-## 🔮 Future Enhancements
-
-- Integration with a real payment gateway.
-- Student login and authentication.
-- Live order status tracking.
-- Order history and reports.
-- Improved inventory management.
-- Deployment for online access.
---
-
-*TokenBite – Making campus food ordering more organised and convenient.*
+Built to demonstrate frontend development, backend API integration, database connectivity, authentication, and administrative order management.
