@@ -1,6 +1,4 @@
-const KITCHEN_PIN = "4826";
 const MAX_QTY_PER_ITEM = 5;
-const TIFFIN_TOKEN_CAP = 50;
 const STORAGE_KEY = "tokenbite_v1_state";
 const API_BASE =
   window.location.protocol === "file:" || window.location.port === "5500"
@@ -60,8 +58,10 @@ let vegOnly = false;
 let selectedIceCream = "Pista";
 let cart = {};
 let kitchenUnlocked = false;
-let kitchenPin = "";
 let backendOnline = false;
+
+let currentUser = null;
+let authChecking = true;
 let serverRemaining = null;
 let state = loadLocalState();
 
@@ -106,7 +106,8 @@ function getTodayIST() {
 }
 
 function getCurrentTimeMinutes() {
-  const demoVal = document.getElementById("demoClockSelect").value;
+  const demoClock = document.getElementById("demoClockSelect");
+  const demoVal = demoClock ? demoClock.value : "real";
   if (demoVal !== "real") {
     const [hh, mm] = demoVal.split(":").map(Number);
     return hh * 60 + mm;
@@ -146,7 +147,8 @@ function createFreshDayState(dateStr) {
     sold,
     paused,
     orders: [],
-    offlineMode: false
+    offlineMode: false,
+    expoMode: false
   };
 }
 
@@ -181,49 +183,268 @@ async function checkBackendHealth() {
   updateModeBadge();
 }
 
-async function syncPublicState() {
-  if (!backendOnline) return;
+
+
+function showAuthView() {
+  document.getElementById("authView").style.display = "block";
+  document.getElementById("studentView").style.display = "none";
+  document.getElementById("kitchenView").style.display = "none";
+
+  const account = document.getElementById("studentAccountActions");
+  if (account) account.remove();
+}
+
+function showStudentApp() {
+  document.getElementById("authView").style.display = "none";
+  document.getElementById("studentView").style.display = "block";
+  document.getElementById("kitchenView").style.display = "none";
+
+  kitchenUnlocked = false;
+  renderStudent();
+  addStudentAccountControls();
+}
+
+function showAdminApp() {
+  document.getElementById("authView").style.display = "none";
+  document.getElementById("studentView").style.display = "none";
+  document.getElementById("kitchenView").style.display = "block";
+
+  kitchenUnlocked = true;
+
+  document.getElementById("kitchenDashboard").style.display = "block";
+
+  addStudentAccountControls();
+  syncKitchenState();
+}
+
+function addStudentAccountControls() {
+  const topbar = document.querySelector(".topbar-actions");
+  if (!topbar || !currentUser) return;
+
+  let account = document.getElementById("studentAccountActions");
+
+  if (!account) {
+    account = document.createElement("div");
+    account.id = "studentAccountActions";
+    account.style.display = "flex";
+    account.style.alignItems = "center";
+    account.style.gap = "8px";
+    topbar.appendChild(account);
+  }
+
+  account.innerHTML = "";
+
+  const name = document.createElement("span");
+  name.textContent =
+    `${currentUser.full_name} (${currentUser.role === "admin" ? "Admin" : "User"})`;
+
+  account.appendChild(name);
+
+  const logout = document.createElement("button");
+  logout.type = "button";
+  logout.className = "secondary-btn";
+  logout.textContent = "Logout";
+  logout.addEventListener("click", logoutStudent);
+
+  account.appendChild(logout);
+}
+
+function switchAuthForm(mode) {
+  const login = mode === "login";
+
+  document.getElementById("loginForm").style.display =
+    login ? "block" : "none";
+
+  document.getElementById("registerForm").style.display =
+    login ? "none" : "block";
+
+  document.getElementById("btnShowLogin").classList.toggle("active", login);
+  document.getElementById("btnShowRegister").classList.toggle("active", !login);
+}
+
+async function logoutStudent() {
   try {
-    const res = await fetch(`${API_BASE}/api/state`);
-    if (!res.ok) throw new Error("Sync failed");
+    await fetch(`${API_BASE}/api/auth/logout`, {
+      method: "POST",
+      credentials: "same-origin"
+    });
+  } catch (error) {
+    console.error("Logout error:", error);
+  }
+currentUser = null;
+cart = {};
+kitchenUnlocked = false;
+
+  const account = document.getElementById("studentAccountActions");
+  if (account) account.remove();
+
+  showAuthView();
+}
+
+document.getElementById("btnShowLogin").addEventListener("click", () => {
+  switchAuthForm("login");
+});
+
+document.getElementById("btnShowRegister").addEventListener("click", () => {
+  switchAuthForm("register");
+});
+
+document.getElementById("registerForm").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  const errorBox = document.getElementById("registerError");
+  errorBox.textContent = "Creating account...";
+
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        fullName: document.getElementById("registerName").value.trim(),
+        email: document.getElementById("registerEmail").value.trim(),
+        password: document.getElementById("registerPassword").value,
+        confirmPassword: document.getElementById("confirmPassword").value
+      })
+    });
+
     const data = await res.json();
+
+    if (!res.ok) {
+      errorBox.textContent = data.error || "Registration failed.";
+      return;
+    }
+
+    document.getElementById("loginEmail").value =
+      document.getElementById("registerEmail").value.trim();
+
+    document.getElementById("loginPassword").value = "";
+    document.getElementById("registerForm").reset();
+
+    switchAuthForm("login");
+    document.getElementById("loginError").textContent =
+      "Account created! Please log in.";
+
+  } catch (error) {
+    errorBox.textContent = "Cannot connect to TokenBite server.";
+  }
+});
+
+document.getElementById("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  const errorBox = document.getElementById("loginError");
+  errorBox.textContent = "Logging in...";
+
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        email: document.getElementById("loginEmail").value.trim(),
+        password: document.getElementById("loginPassword").value
+      })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      errorBox.textContent = data.error || "Login failed.";
+      return;
+    }
+
+    currentUser = data.user;
+
+document.getElementById("loginForm").reset();
+errorBox.textContent = "";
+
+if (currentUser.role === "admin") {
+  showAdminApp();
+} else {
+  showStudentApp();
+  await syncPublicState();
+}
+
+  } catch (error) {
+    errorBox.textContent = "Cannot connect to TokenBite server.";
+  }
+});
+
+
+
+async function syncPublicState() {
+  if (!backendOnline || !currentUser) return;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/state`, {
+      credentials: "same-origin"
+    });
+
+    if (res.status === 401) {
+      currentUser = null;
+      showAuthView();
+      return;
+    }
+
+    if (!res.ok) {
+      throw new Error("Sync failed");
+    }
+
+    const data = await res.json();
+
     state.date = data.date;
     state.counters = data.counters;
     state.sold = data.sold;
     state.paused = data.paused;
     state.offlineMode = data.offlineMode;
+    state.expoMode = data.expoMode;
     serverRemaining = data.remaining;
     renderStudent();
-  } catch (_) {
-    backendOnline = false;
-    serverRemaining = null;
-    updateModeBadge();
+
+  } catch (error) {
+    console.error("Student state sync failed:", error);
+    alert("Unable to load the menu from the server.");
   }
 }
 
 async function syncKitchenState() {
-  if (!backendOnline || !kitchenUnlocked) return;
+  if (!backendOnline || !kitchenUnlocked || currentUser?.role !== "admin") {
+    return;
+  }
+
   try {
     const res = await fetch(`${API_BASE}/api/kitchen/state`, {
-      headers: { "x-kitchen-pin": kitchenPin }
+      credentials: "same-origin"
     });
-    if (!res.ok) return;
+
+    if (res.status === 401 || res.status === 403) {
+      currentUser = null;
+      kitchenUnlocked = false;
+      showAuthView();
+      return;
+    }
+
+    if (!res.ok) {
+      throw new Error("Kitchen sync failed");
+    }
+
     const data = await res.json();
+
     state = {
       date: data.date,
       counters: data.counters,
       sold: data.sold,
       paused: data.paused,
       orders: data.orders,
-      offlineMode: data.offlineMode
+      offlineMode: data.offlineMode,
+      expoMode: data.expoMode
     };
-    renderKitchen();
-  } catch (_) {}
-}
 
-function getEffectiveTiffinTokens() {
-  const highLoad = document.getElementById("toggleHighTiffin").checked;
-  return highLoad ? Math.max(state.counters.T, 48) : state.counters.T;
+    renderKitchen();
+  } catch (error) {
+    console.error("Kitchen sync failed:", error);
+  }
 }
 
 function getRemaining(item, wave = currentWave) {
@@ -247,33 +468,71 @@ function getRemaining(item, wave = currentWave) {
 
 function isSessionOpen(session) {
   if (state.offlineMode && session !== "express") {
-    return { open: false, text: "Paused temporarily — canteen is in Offline Mode." };
+    return {
+      open: false,
+      text: "Paused temporarily — canteen is in Offline Mode."
+    };
   }
+
+  if (state.expoMode && session !== "express") {
+  return {
+    open: true,
+    text: "Expo Demo Mode is ON · Booking is available for demonstration."
+  };
+}
+
   const now = getCurrentTimeMinutes();
+
   if (session === "tiffin") {
-    const tokensUsed = getEffectiveTiffinTokens();
-    if (tokensUsed >= TIFFIN_TOKEN_CAP) {
-      return { open: false, text: "Tiffin closed — all 50/50 morning tokens claimed." };
-    }
     if (now >= 420 && now < 510) {
-      return { open: true, text: `Tiffin Open (7:00–8:30 AM) · Pickup 8:30–9:30 AM · ${TIFFIN_TOKEN_CAP - tokensUsed}/50 tokens left` };
+      return {
+        open: true,
+        text: "Tiffin Open (7:00–8:30 AM) · Pickup 8:30–9:30 AM"
+      };
     }
-    return { open: false, text: "Tiffin booking is open strictly from 7:00 AM to 8:30 AM IST." };
+
+    return {
+      open: false,
+      text: "Tiffin booking is open strictly from 7:00 AM to 8:30 AM IST."
+    };
   }
+
   if (session === "lunch") {
     if (now >= 420 && now < 600) {
-      const waveNote = currentWave === "W1" ? "Wave 1 (2nd–4th yr) · Pickup 12:30–1:00 PM" : "Wave 2 (1st yr) · Pickup 1:00–1:30 PM";
-      return { open: true, text: `Lunch Open (7:00–10:00 AM) · ${waveNote}` };
+      const waveNote = currentWave === "W1"
+        ? "Wave 1 (2nd–4th yr) · Pickup 12:30–1:00 PM"
+        : "Wave 2 (1st yr) · Pickup 1:00–1:30 PM";
+
+      return {
+        open: true,
+        text: `Lunch Open (7:00–10:00 AM) · ${waveNote}`
+      };
     }
-    return { open: false, text: "Lunch booking closes strictly at 10:00 AM IST (opens 7:00 AM)." };
+
+    return {
+      open: false,
+      text: "Lunch booking closes strictly at 10:00 AM IST (opens 7:00 AM)."
+    };
   }
+
   if (session === "snacks") {
     if (now >= 870 && now < 960) {
-      return { open: true, text: "Evening Snacks Live (2:30–4:00 PM) · Instant order & eat!" };
+      return {
+        open: true,
+        text: "Evening Snacks Live (2:30–4:00 PM) · Instant order & eat!"
+      };
     }
-    return { open: false, text: "Evening Snacks opens live at 2:30 PM – 4:00 PM IST." };
+
+    return {
+      open: false,
+      text: "Evening Snacks opens live at 2:30 PM – 4:00 PM IST."
+    };
   }
-  return { open: true, text: "Express Counter 2 Open All Day · Ice Cream pulled fresh on scan." };
+
+  return {
+    open: true,
+    text: "Express Counter 2 Open All Day · Ice Cream pulled fresh on scan."
+  };
 }
 
 function getCartKey(itemId) {
@@ -515,8 +774,7 @@ function finalizeOfflineOrder() {
   const phone = document.getElementById("custPhone").value.trim();
   const totalAmt = arr.reduce((s, e) => s + e.qty * e.item.price, 0);
 
-  if (prefix === "T") state.counters.T = getEffectiveTiffinTokens() + 1;
-  else state.counters[prefix] += 1;
+  state.counters[prefix] += 1;
 
   const tokenNum = String(state.counters[prefix]).padStart(3, "0");
   const token = `${prefix}-${tokenNum}`;
@@ -552,10 +810,10 @@ function finalizeOfflineOrder() {
 }
 
 async function completeDemoQrPayment() {
-  if (!backendOnline) {
-    finalizeOfflineOrder();
-    return;
-  }
+  if (!backendOnline || !currentUser || currentUser.role !== "student") {
+  alert("Please log in with a user account and connect to the TokenBite server before placing an order.");
+  return;
+}
 
   const btn = document.getElementById("btnSimSuccess");
 
@@ -581,9 +839,7 @@ const name = document.getElementById("custName").value.trim();const phone = docu
         phone,
         wave: currentWave,
         items: arr.map(e => ({ id: e.item.id, qty: e.qty, variant: e.variant })),
-        demoTime: document.getElementById("demoClockSelect").value,
-        simulateHighTiffin: document.getElementById("toggleHighTiffin").checked
-      })
+        demoTime: document.getElementById("demoClockSelect")?.value || "real"      })
     });
 
     const data = await res.json();
@@ -607,17 +863,15 @@ const name = document.getElementById("custName").value.trim();const phone = docu
 function renderKitchen() {
   document.getElementById("kitchenDateLabel").textContent = `IST Date: ${state.date} · Auto-resets at 12:00 AM IST`;
   document.getElementById("offlineModeToggle").checked = state.offlineMode;
-
-  const tiffinUsed = getEffectiveTiffinTokens();
+  document.getElementById("expoModeToggle").checked = state.expoMode;
   const collectedCount = state.orders.filter(o => o.collected).length;
   const totalSales = state.orders.reduce((s, o) => s + o.total, 0);
 
-  document.getElementById("kitchenStats").innerHTML = `
-    <div class="stat-card"><small>Total Orders</small><strong>${state.orders.length}</strong></div>
-    <div class="stat-card"><small>Collected</small><strong>${collectedCount}</strong></div>
-    <div class="stat-card"><small>Tiffin Tokens</small><strong>${tiffinUsed} / ${TIFFIN_TOKEN_CAP}</strong></div>
-    <div class="stat-card"><small>Demo Revenue</small><strong>₹${totalSales}</strong></div>
-  `;
+document.getElementById("kitchenStats").innerHTML = `
+  <div class="stat-card"><small>Total Orders</small><strong>${state.orders.length}</strong></div>
+  <div class="stat-card"><small>Collected</small><strong>${collectedCount}</strong></div>
+  <div class="stat-card"><small>Demo Revenue</small><strong>₹${totalSales}</strong></div>
+`;
 
   const ordersList = document.getElementById("ordersList");
   if (state.orders.length === 0) {
@@ -643,7 +897,7 @@ function renderKitchen() {
           if (backendOnline) {
             await fetch(`${API_BASE}/api/kitchen/collect/${encodeURIComponent(o.token)}`, {
               method: "POST",
-              headers: { "x-kitchen-pin": kitchenPin }
+              credentials: "same-origin"
             });
             await syncKitchenState();
           } else {
@@ -684,7 +938,8 @@ function renderKitchen() {
       if (backendOnline) {
         await fetch(`${API_BASE}/api/kitchen/walkin`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-kitchen-pin": kitchenPin },
+          headers: { "Content-Type": "application/json"}, 
+          credentials: "same-origin",
           body: JSON.stringify({ itemId: item.id, wave: currentWave })
         });
         await syncPublicState();
@@ -706,7 +961,8 @@ function renderKitchen() {
       if (backendOnline) {
         await fetch(`${API_BASE}/api/kitchen/pause`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-kitchen-pin": kitchenPin },
+          headers: { "Content-Type": "application/json"},
+          credentials: "same-origin",
           body: JSON.stringify({ itemId: item.id })
         });
         await syncPublicState();
@@ -744,81 +1000,18 @@ document.getElementById("vegOnlyToggle").addEventListener("change", e => {
   vegOnly = e.target.checked;
   renderStudent();
 });
+const demoClock = document.getElementById("demoClockSelect");
 
-document.getElementById("demoClockSelect").addEventListener("change", renderStudent);
-document.getElementById("toggleHighTiffin").addEventListener("change", () => {
-  renderStudent();
-  if (kitchenUnlocked) renderKitchen();
-});
-
-document.getElementById("btnStudentView").addEventListener("click", () => {
-  document.getElementById("studentView").style.display = "block";
-  document.getElementById("kitchenView").style.display = "none";
-  document.getElementById("btnStudentView").classList.add("active");
-  document.getElementById("btnKitchenView").classList.remove("active");
-});
-
-document.getElementById("btnKitchenView").addEventListener("click", async () => {
-  document.getElementById("studentView").style.display = "none";
-  document.getElementById("kitchenView").style.display = "block";
-  document.getElementById("btnKitchenView").classList.add("active");
-  document.getElementById("btnStudentView").classList.remove("active");
-  if (kitchenUnlocked) {
-    if (backendOnline) await syncKitchenState();
-    else renderKitchen();
-  }
-});
-
-document.getElementById("btnUnlockKitchen").addEventListener("click", async () => {
-  const val = document.getElementById("pinInput").value.trim();
-  if (backendOnline) {
-    try {
-      const res = await fetch(`${API_BASE}/api/kitchen/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: val })
-      });
-      if (!res.ok) {
-        document.getElementById("pinError").textContent = "Incorrect PIN. Demo PIN is 4826.";
-        return;
-      }
-      kitchenPin = val;
-      kitchenUnlocked = true;
-      document.getElementById("pinInput").value = "";
-      document.getElementById("pinError").textContent = "";
-      document.getElementById("pinGate").style.display = "none";
-      document.getElementById("kitchenDashboard").style.display = "block";
-      await syncKitchenState();
-    } catch (_) {
-      document.getElementById("pinError").textContent = "Server error while verifying PIN.";
-    }
-  } else {
-    if (val === KITCHEN_PIN) {
-      kitchenUnlocked = true;
-      document.getElementById("pinInput").value = "";
-      document.getElementById("pinError").textContent = "";
-      document.getElementById("pinGate").style.display = "none";
-      document.getElementById("kitchenDashboard").style.display = "block";
-      renderKitchen();
-    } else {
-      document.getElementById("pinError").textContent = "Incorrect PIN. Demo PIN is 4826.";
-    }
-  }
-});
-
-document.getElementById("btnLockKitchen").addEventListener("click", () => {
-  kitchenUnlocked = false;
-  kitchenPin = "";
-  document.getElementById("pinGate").style.display = "block";
-  document.getElementById("kitchenDashboard").style.display = "none";
-});
-
+if (demoClock) {
+  demoClock.addEventListener("change", renderStudent);
+}
 document.getElementById("offlineModeToggle").addEventListener("change", async e => {
   const enabled = e.target.checked;
   if (backendOnline) {
     await fetch(`${API_BASE}/api/kitchen/offline`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-kitchen-pin": kitchenPin },
+      headers: { "Content-Type": "application/json"},
+      credentials: "same-origin" ,
       body: JSON.stringify({ offlineMode: enabled })
     });
     await syncPublicState();
@@ -830,12 +1023,45 @@ document.getElementById("offlineModeToggle").addEventListener("change", async e 
   }
 });
 
+document.getElementById("expoModeToggle").addEventListener("change", async e => {
+  const enabled = e.target.checked;
+
+  if (!backendOnline) {
+    alert("Expo Demo Mode requires the backend server.");
+    e.target.checked = false;
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/api/kitchen/expo`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ expoMode: enabled })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Could not update Expo Mode.");
+    }
+
+    await syncPublicState();
+    await syncKitchenState();
+
+    alert(result.message);
+  } catch (error) {
+    e.target.checked = !enabled;
+    alert(error.message || "Failed to update Expo Mode.");
+  }
+});
+
 document.getElementById("btnResetDemo").addEventListener("click", async () => {
   if (!confirm("Reset all today's orders, tokens, and stock caps?")) return;
   if (backendOnline) {
     await fetch(`${API_BASE}/api/kitchen/reset`, {
       method: "POST",
-      headers: { "x-kitchen-pin": kitchenPin }
+      credentials: "same-origin"
     });
     await syncPublicState();
     await syncKitchenState();
@@ -915,46 +1141,59 @@ function wireQrFallback() {
 
 async function initApp() {
   wireQrFallback();
-  renderStudent();
+
+  showAuthView();
+
   await checkBackendHealth();
+
   if (backendOnline) {
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/me`, {
+        credentials: "same-origin"
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+
+        if (data.authenticated) {
+  currentUser = data.user;
+
+  if (currentUser.role === "admin") {
+    showAdminApp();
+  } else {
+    showStudentApp();
     await syncPublicState();
   }
+}
+      }
+    } catch (error) {
+      console.error("Session verification failed:", error);
+    }
+  }
+
+  authChecking = false;
+
   setInterval(async () => {
     if (!backendOnline) return;
-    await syncPublicState();
-    const kitchenVisible = document.getElementById("kitchenView").style.display !== "none";
+
+    if (currentUser) {
+      await syncPublicState();
+    }
+
+    const kitchenVisible =
+      document.getElementById("kitchenView").style.display !== "none";
+
     if (kitchenUnlocked && kitchenVisible) {
       await syncKitchenState();
     }
   }, 4000);
-  setInterval(() => {
-    if (document.getElementById("demoClockSelect").value === "real") {
-      renderStudent();
-    }
-  }, 30000);
-}
-(function drawFallbackQrIfNeeded() {
-  const modal = document.getElementById("checkoutModal");
-  if (!modal) return;
-  const obs = new MutationObserver(() => {
-    const canvas = modal.querySelector("canvas");
-    if (!canvas || canvas.dataset.drawn) return;
-    canvas.dataset.drawn = "1";
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, 160, 160);
-    ctx.fillStyle = "#0f172a";
-    const cell = 8;
-    for (let y = 0; y < 20; y++) {
-      for (let x = 0; x < 20; x++) {
-        const finder = (x < 5 && y < 5) || (x > 14 && y < 5) || (x < 5 && y > 14);
-        const bit = finder ? ((x === 0 || x === 4 || y === 0 || y === 4 || (x >= 1 && x <= 3 && y >= 1 && y <= 3)) ? 1 : 0) : ((x * 7 + y * 13) % 3 === 0);
-        if (bit) ctx.fillRect(x * cell, y * cell, cell - 1, cell - 1);
-      }
-    }
-  });
-  obs.observe(modal, { attributes: true, subtree: true, attributeFilter: ["style"] });
-})();
 
+  setInterval(() => {
+  const demoClock = document.getElementById("demoClockSelect");
+
+  if (currentUser && (!demoClock || demoClock.value === "real")) {
+    renderStudent();
+  }
+}, 30000);
+}
 initApp();
