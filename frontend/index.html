@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TokenBite — Pragati Canteen Pre-Booking</title>
+  <title>Token Bite — Pragati Canteen Pre-Booking</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -12,35 +12,70 @@
       <div class="logo-badge">TB</div>
       <div>
         <h1>TokenBite</h1>
-        <p class="subtitle">Pragati Canteen · Pre-book by bell</p>
+        <p class="subtitle">Pragati Canteen · Pre-book using Token </p>
       </div>
     </div>
 
     <div class="topbar-actions">
       <div class="clock-pill" id="clockDisplay">IST --:--</div>
       <div class="view-switch">
-        <button id="btnStudentView" class="tab-btn active">Student</button>
-        <button id="btnKitchenView" class="tab-btn">Kitchen 🔒</button>
       </div>
     </div>
   </header>
+<!-- STUDENT AUTHENTICATION -->
+<main id="authView" class="container">
+  <div class="card auth-card">
+    <h2>Welcome to Token Bite</h2>
+    <p class="muted">Login or create an account to pre-book your canteen order.</p>
 
-  <section class="demo-bar">
-    <span class="demo-label">Expo Demo Controls:</span>
-    <select id="demoClockSelect" aria-label="Demo Clock Switcher">
-      <option value="real" selected>Real IST Clock (Live)</option>
-      <option value="07:45">Demo: 7:45 AM (Tiffin + Lunch Open)</option>
-      <option value="08:35">Demo: 8:35 AM (Tiffin Closed, Lunch Open)</option>
-      <option value="10:05">Demo: 10:05 AM (Morning Closed)</option>
-      <option value="14:45">Demo: 2:45 PM (Snacks Live)</option>
-    </select>
-    <label class="toggle-chip">
-      <input type="checkbox" id="toggleHighTiffin" />
-      <span>Simulate 48/50 Tiffin</span>
-    </label>
-  </section>
+    <div class="auth-tabs">
+      <button type="button" id="btnShowLogin" class="tab-btn active">Login</button>
+      <button type="button" id="btnShowRegister" class="tab-btn">Register</button>
+    </div>
 
-  <main id="studentView" class="container">
+    <form id="loginForm">
+      <h3>User Login</h3>
+
+      <label>Email
+        <input type="email" id="loginEmail" required placeholder="Enter your email">
+      </label><br>
+
+      <label>Password
+        <input type="password" id="loginPassword" required placeholder="Enter your password">
+      </label>
+
+      <p id="loginError" class="error-text"></p>
+
+      <button type="submit" class="primary-btn full-width">Login</button>
+    </form>
+
+    <form id="registerForm" style="display:none;">
+      <h3>Create Student Account</h3>
+
+      <label>Full Name
+        <input type="text" id="registerName" required minlength="2" maxlength="100" placeholder="Enter your full name">
+      </label><br>
+
+      <label>Email
+        <input type="email" id="registerEmail" required placeholder="Enter your email">
+      </label><br>
+
+      <label>Password
+        <input type="password" id="registerPassword" required minlength="8" maxlength="72" placeholder="Minimum 8 characters">
+      </label><br>
+
+      <label>Confirm Password
+        <input type="password" id="confirmPassword" required minlength="8" maxlength="72" placeholder="Re-enter password">
+      </label><br>
+
+      <p id="registerError" class="error-text"></p>
+
+      <button type="submit" class="primary-btn full-width">Create Account</button>
+    </form>
+  </div>
+</main>
+
+<main id="studentView" class="container" style="display:none;">
     <div class="session-tabs" id="sessionTabs">
       <button class="session-btn active" data-session="tiffin">Tiffin (7:00–8:30 AM)</button>
       <button class="session-btn" data-session="lunch">Lunch (7:00–10:00 AM)</button>
@@ -72,32 +107,27 @@
   </main>
 
   <main id="kitchenView" class="container" style="display: none;">
-    <div id="pinGate" class="card pin-card">
-      <h2>Shopkeeper Access</h2>
-      <p>Enter the 4-digit staff PIN to manage stock, walk-ins, and token pickups.</p>
-      <input type="password" id="pinInput" maxlength="4" inputmode="numeric" placeholder="••••" />
-      <p id="pinError" class="error-text"></p>
-      <div class="btn-row">
-        <button id="btnUnlockKitchen" class="primary-btn">Unlock Kitchen</button>
-      </div>
-      <small class="muted">Demo PIN: 4826</small>
-    </div>
 
-    <div id="kitchenDashboard" style="display: none;">
+    <div id="kitchenDashboard">
       <div class="kitchen-header">
         <div>
           <h2>Kitchen & Counter Console</h2>
           <p class="muted" id="kitchenDateLabel">Today's Orders</p>
         </div>
         <div class="kitchen-actions">
-          <label class="toggle-chip">
-            <input type="checkbox" id="offlineModeToggle" />
-            <span>Offline Mode</span>
-          </label>
-          <button id="btnResetDemo" class="danger-btn">Reset Demo Day</button>
-          <button id="btnLockKitchen" class="secondary-btn">Lock</button>
-        </div>
-      </div>
+  <label class="toggle-chip">
+    <input type="checkbox" id="offlineModeToggle" />
+    <span>Offline Mode</span>
+  </label>
+
+  <label class="toggle-chip">
+    <input type="checkbox" id="expoModeToggle" />
+    <span>Expo Demo Mode</span>
+  </label>
+
+  <button id="btnResetDemo" class="danger-btn">Reset Demo Day</button>
+</div>
+</div>
 
       <div class="stats-row" id="kitchenStats"></div>
 
@@ -169,7 +199,7 @@
 
   <div class="btn-row">
     <button type="button" id="btnSimFail" class="secondary-btn">
-      Cancel / Fail
+      Cancel Order
     </button>
 
     <button type="button" id="btnSimSuccess" class="primary-btn">
