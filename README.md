@@ -137,5 +137,3 @@ The current checkout uses a simulated UPI payment flow for demonstration. It doe
 ## 👨‍💻 Project
 
 **TokenBite — Pragati Canteen Pre-Booking System**
-
-Built to demonstrate frontend development, backend API integration, database connectivity, authentication, and administrative order management.
